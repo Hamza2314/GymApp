@@ -1,27 +1,86 @@
+:root {
+  --bg: #09090b;
+  --surface: #141417;
+  --surface-2: #1c1c21;
+  --surface-3: #26262d;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  --text: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --accent: #f4f4f5;
+  --accent-ink: #09090b;
+  --accent-rgb: 244, 244, 245;
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --success: #4ade80;
+  --danger: #ff6b5e;
+  --danger-soft: rgba(255, 107, 94, 0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+  /* The Android app injects --safe-area-inset-*; browsers use env(). */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --tabbar-h: 64px;
+  color-scheme: dark;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: #0a0a0a;
-  color: #e0e0e0;
-  -webkit-tap-highlight-color: transparent;
+html {
+  background: var(--bg);
 }
 
-input, button, select {
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+input,
+button,
+select,
+textarea {
   font-family: inherit;
   font-size: inherit;
+  color: inherit;
 }
 
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-input[type="number"] {
-  -moz-appearance: textfield;
+button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+h1 {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }

@@ -1,16 +1,18 @@
-# React + Vite
+# Gym Tracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A phone-first workout tracker (React + Vite), installable from the browser and usable offline.
 
-Currently, two official plugins are available:
+- **Today:** your round, the next day in your plan, and when you last trained each day.
+- **Plan:** your days in order. Rename, reorder, duplicate and delete days; add, edit, reorder, move or copy exercises between days.
+- **Workout:** log weight and reps (one weight for all sets, or per set), tick sets, rest timer, last-time hints, progression level.
+- **History** and **Stats:** every finished workout, weekly streak, a 16-week calendar, and charts and bests for each exercise.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Finishing the last day of the plan completes a round and starts the next one from day 1.
 
-## React Compiler
+Data stays in the browser on your phone. Use Settings → Export now and then to keep a backup.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```
+npm install
+npm run dev      # local
+npm run build    # production build in dist/
+```

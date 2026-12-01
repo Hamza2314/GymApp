@@ -23,10 +23,22 @@ export const KEYWORD_GROUP_MAP = {
   ab: "Core",
 };
 
-export function getAutocompleteSuggestions(query, dayName) {
+export function getAutocompleteSuggestions(query, dayName, extraNames = []) {
   if (!query || query.trim().length === 0) return [];
 
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
+
+  // The user's own exercise names come first, then the built-in list.
+  const own = [...new Set(extraNames.filter(Boolean))].filter(
+    (n) => n.toLowerCase().includes(q)
+  );
+  const builtIn = getBuiltInSuggestions(q, dayName).filter(
+    (n) => !own.some((o) => o.toLowerCase() === n.toLowerCase())
+  );
+  return [...own, ...builtIn].slice(0, 6);
+}
+
+function getBuiltInSuggestions(q, dayName) {
   const dayLower = (dayName || "").toLowerCase();
 
   // Determine boosted groups based on day name

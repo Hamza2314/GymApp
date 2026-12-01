@@ -1,168 +1,117 @@
-import { useState, useCallback } from "react";
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  arrayMove,
-} from "@dnd-kit/sortable";
-import { useAppState } from "./hooks/useAppState";
-import DayBox from "./components/DayBox";
-import Toast from "./components/Toast";
+import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { ClipboardList, History as HistoryIcon, House, Play, TrendingUp } from "lucide-react";
+import { StoreProvider, useStore, useNow } from "./hooks/useStore";
+import { UIProvider, useUI } from "./components/ui";
+import Today from "./screens/Today";
+import Plan from "./screens/Plan";
+import Workout from "./screens/Workout";
+import History from "./screens/History";
+import Stats from "./screens/Stats";
+import { A } from "./lib/logic";
+import { duration } from "./lib/format";
 import "./App.css";
 
-function App() {
-  const {
-    state,
-    addDay,
-    deleteDay,
-    restoreDay,
-    reorderDays,
-    addExercise,
-    updateExercise,
-    deleteExercise,
-    restoreExercise,
-  } = useAppState();
+const TABS = [
+  { id: "today", label: "Today", icon: House },
+  { id: "plan", label: "Plan", icon: ClipboardList },
+  { id: "history", label: "History", icon: HistoryIcon },
+  { id: "stats", label: "Stats", icon: TrendingUp },
+];
 
-  const [expandedDayId, setExpandedDayId] = useState(() => {
-    const s = state;
-    return s.days.length > 0 ? s.days[0].id : null;
-  });
-  const [showAddDay, setShowAddDay] = useState(false);
-  const [newDayName, setNewDayName] = useState("");
-  const [toast, setToast] = useState(null);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
+export default function App() {
+  return (
+    <StoreProvider>
+      <UIProvider>
+        <Shell />
+      </UIProvider>
+    </StoreProvider>
   );
+}
 
-  const showToast = useCallback((message, onUndo) => {
-    setToast({ message, onUndo });
-  }, []);
+function Shell() {
+  const { state, run } = useStore();
+  const ui = useUI();
+  const [tab, setTab] = useState("today");
+  const [workoutOpen, setWorkoutOpen] = useState(() => !!state.active);
+  useAndroidBack({ ui, workoutOpen: workoutOpen && !!state.active, setWorkoutOpen, tab, setTab });
+  const now = useNow(1000, !!state.active && !workoutOpen);
+  const activeDay = state.active && state.days.find((d) => d.id === state.active.dayId);
 
-  const closeToast = useCallback(() => setToast(null), []);
-
-  const handleAddDay = () => {
-    if (newDayName.trim()) {
-      const id = addDay(newDayName.trim());
-      setExpandedDayId(id);
-      setNewDayName("");
-      setShowAddDay(false);
+  const startDay = (day) => {
+    if (state.active) {
+      setWorkoutOpen(true);
+      return;
     }
+    run(A.startWorkout, day.id, Date.now());
+    setWorkoutOpen(true);
+    window.scrollTo(0, 0);
   };
 
-  const handleDeleteExercise = (dayId, exId) => {
-    const { deleted, deletedIndex } = deleteExercise(dayId, exId);
-    showToast("Exercise deleted — Undo", () => {
-      restoreExercise(dayId, deleted, deletedIndex);
-      closeToast();
-    });
-  };
-
-  const handleDeleteDay = (dayId) => {
-    const { deleted, deletedIndex } = deleteDay(dayId);
-    if (expandedDayId === dayId) {
-      const remaining = state.days.filter((d) => d.id !== dayId);
-      setExpandedDayId(remaining.length > 0 ? remaining[0].id : null);
-    }
-    showToast("Day deleted — Undo", () => {
-      restoreDay(deleted, deletedIndex);
-      setExpandedDayId(deleted.id);
-      closeToast();
-    });
-  };
-
-  const handleToggleDay = (dayId) => {
-    setExpandedDayId((prev) => (prev === dayId ? null : dayId));
-  };
-
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
-    if (active.id !== over?.id) {
-      const oldIndex = state.days.findIndex((d) => d.id === active.id);
-      const newIndex = state.days.findIndex((d) => d.id === over.id);
-      const newDays = arrayMove(state.days, oldIndex, newIndex);
-      reorderDays(newDays);
-    }
+  const goTo = (id) => {
+    setTab(id);
+    window.scrollTo(0, 0);
   };
 
   return (
     <div className="app">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={state.days.map((d) => d.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          {state.days.map((day) => (
-            <DayBox
-              key={day.id}
-              day={day}
-              isExpanded={expandedDayId === day.id}
-              onToggle={() => handleToggleDay(day.id)}
-              onDeleteDay={handleDeleteDay}
-              onAddExercise={addExercise}
-              onUpdateExercise={updateExercise}
-              onDeleteExercise={handleDeleteExercise}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
+      <main>
+        {tab === "today" && <Today startDay={startDay} openWorkout={() => setWorkoutOpen(true)} goTo={goTo} />}
+        {tab === "plan" && <Plan startDay={startDay} />}
+        {tab === "history" && <History />}
+        {tab === "stats" && <Stats />}
+      </main>
 
-      <div className="add-day-section">
-        {showAddDay ? (
-          <div className="add-day-inline">
-            <input
-              type="text"
-              className="add-day-input"
-              value={newDayName}
-              onChange={(e) => setNewDayName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddDay()}
-              placeholder="Day name..."
-              autoFocus
-            />
-            <button className="confirm-btn" onClick={handleAddDay}>
-              Add
-            </button>
-            <button
-              className="cancel-btn"
-              onClick={() => {
-                setShowAddDay(false);
-                setNewDayName("");
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <button
-            className="add-day-btn"
-            onClick={() => setShowAddDay(true)}
-          >
-            + Add Day
+      {activeDay && workoutOpen && <Workout onMinimize={() => setWorkoutOpen(false)} />}
+
+      <div className="bottom">
+        {activeDay && !workoutOpen && (
+          <button className="mini-workout" onClick={() => setWorkoutOpen(true)}>
+            <span className="pulse" />
+            <span className="grow">
+              <strong>{activeDay.name}</strong>
+              <span className="muted small"> · in progress</span>
+            </span>
+            <span className="mono">{duration(now - state.active.startedAt)}</span>
+            <Play size={16} fill="currentColor" />
           </button>
         )}
+        <nav className="tabbar">
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => goTo(t.id)}>
+              <t.icon size={22} strokeWidth={tab === t.id ? 2.4 : 1.8} />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
       </div>
-
-      {toast && (
-        <Toast
-          message={toast.message}
-          onUndo={toast.onUndo}
-          onClose={closeToast}
-        />
-      )}
     </div>
   );
 }
 
-export default App;
+/** Android back button: close a menu, then the workout, then go to Today, then leave the app. */
+function useAndroidBack(current) {
+  const ref = useRef(current);
+  useEffect(() => {
+    ref.current = current;
+  });
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    let handle;
+    let cancelled = false;
+    import("@capacitor/app").then(({ App: NativeApp }) => {
+      if (cancelled) return;
+      handle = NativeApp.addListener("backButton", () => {
+        const { ui, workoutOpen, setWorkoutOpen, tab, setTab } = ref.current;
+        if (ui.sheetOpen) ui.closeSheet();
+        else if (workoutOpen) setWorkoutOpen(false);
+        else if (tab !== "today") setTab("today");
+        else NativeApp.minimizeApp();
+      });
+    });
+    return () => {
+      cancelled = true;
+      handle?.then((h) => h.remove());
+    };
+  }, []);
+}
