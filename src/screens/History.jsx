@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { CalendarDays, ChevronDown, Ellipsis, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useStore } from "../hooks/useStore";
 import { useUI } from "../components/ui";
+import SessionEditor from "../components/SessionEditor";
 import { A, formatSets, sessionTotals } from "../lib/logic";
 import { durationWords, monthLabel, shortDate, timeOfDay } from "../lib/format";
 
@@ -66,12 +67,28 @@ export default function History() {
                       onClick={() =>
                         ui.actions(`${s.dayName}, ${shortDate(s.finishedAt)}`, [
                           {
+                            label: "Edit workout",
+                            icon: Pencil,
+                            onClick: () =>
+                              ui.openSheet((close) => (
+                                <SessionEditor
+                                  session={s}
+                                  days={state.days}
+                                  unit={state.settings.unit}
+                                  close={close}
+                                  onSave={(patch) =>
+                                    ui.undoable("Workout updated", () => run(A.updateSession, s.id, patch))
+                                  }
+                                />
+                              )),
+                          },
+                          {
                             label: "Delete workout",
                             icon: Trash2,
                             danger: true,
                             onClick: () => ui.undoable("Workout deleted", () => run(A.deleteSession, s.id)),
                           },
-                        ], "Deleting it does not change your current day or round.")
+                        ], "Editing or deleting it does not change your current day or round.")
                       }
                     >
                       <Ellipsis size={18} />

@@ -79,6 +79,99 @@ const mapEx = (s, dayId, exId, fn) =>
     exercises: d.exercises.map((e) => (e.id === exId ? fn(e) : e)),
   }));
 
+/* ---------- same-name sync ---------- */
+
+const nameKey = (name) => (name || "").trim().toLowerCase();
+const SYNCED = ["level", "perSet", "weight", "notes", "sets"];
+
+/** Copy the plan values of one exercise to every other exercise with the same name, on any day. */
+function syncSiblings(s, exId) {
+  if (!s.settings?.syncSameName) return s;
+  let src = null;
+  for (const d of s.days) src = src || d.exercises.find((e) => e.id === exId);
+  const k = src && nameKey(src.name);
+  if (!k) return s;
+  let changed = false;
+  const days = s.days.map((d) => {
+    let dayChanged = false;
+    const exercises = d.exercises.map((e) => {
+      if (e.id === exId || nameKey(e.name) !== k) return e;
+      dayChanged = true;
+      const next = { ...e };
+      for (const f of SYNCED) next[f] = f === "sets" ? src.sets.map((x) => ({ ...x })) : src[f];
+      return next;
+    });
+    if (!dayChanged) return d;
+    changed = true;
+    return { ...d, exercises };
+  });
+  return changed ? { ...s, days } : s;
+}
+
+/** A new exercise named like an existing one starts from that one's values when sync is on. */
+function adoptSibling(s, ex) {
+  if (!s.settings?.syncSameName || !nameKey(ex.name)) return ex;
+  for (const d of s.days) {
+    const twin = d.exercises.find((e) => e.id !== ex.id && nameKey(e.name) === nameKey(ex.name));
+    if (twin) {
+      const next = { ...ex };
+      for (const f of SYNCED) next[f] = f === "sets" ? twin.sets.map((x) => ({ ...x })) : twin[f];
+      return next;
+    }
+  }
+  return ex;
+}
+
+const synced = (fn) => (s, dayId, exId, ...rest) => syncSiblings(fn(s, dayId, exId, ...rest), exId);
+
+/* ---------- session building ---------- */
+
+function buildSession(s, sessionId, finishedAt, markAll) {
+  const { active } = s;
+  const day = s.days.find((d) => d.id === active.dayId);
+  if (!day) return null;
+  const exercises = day.exercises
+    .map((ex) => {
+      const done = active.done[ex.id] || [];
+      const sets = ex.sets
+        .map((st, i) => ({
+          weight: parseNum(ex.perSet ? st.weight : ex.weight),
+          reps: parseNum(st.reps),
+          done: markAll || !!done[i],
+        }))
+        .filter((st) => st.done)
+        .map(({ weight, reps }) => ({ weight, reps }));
+      return { id: ex.id, name: ex.name || "Exercise", level: ex.level, notes: ex.notes, sets };
+    })
+    .filter((e) => e.sets.length > 0);
+  return {
+    id: sessionId,
+    dayId: day.id,
+    dayName: day.name,
+    round: active.round,
+    startedAt: active.startedAt,
+    finishedAt,
+    exercises,
+  };
+}
+
+const byFinish = (a, b) => a.finishedAt - b.finishedAt;
+
+/** Last time anything happened in the active workout (start, a tick, an edit). */
+export function lastActivity(active) {
+  return Math.max(active.startedAt || 0, active.lastActivityAt || 0);
+}
+
+/** When the active workout should end on its own, or null when auto-finish is off. */
+export function autoFinishAt(state) {
+  const { active, settings } = state;
+  if (!active || !settings.autoFinish) return null;
+  return lastActivity(active) + settings.autoFinishMin * 60000;
+}
+
+const touch = (s, now = Date.now()) =>
+  s.active ? { ...s, active: { ...s.active, lastActivityAt: now } } : s;
+
 export const A = {
   addDay: (s, day) => ({
     ...s,
@@ -122,29 +215,29 @@ export const A = {
   },
 
   addExercise: (s, dayId, ex) =>
-    mapDay(s, dayId, (d) => ({ ...d, exercises: [...d.exercises, ex] })),
+    touch(mapDay(s, dayId, (d) => ({ ...d, exercises: [...d.exercises, adoptSibling(s, ex)] }))),
 
-  updateExercise: (s, dayId, exId, patch) =>
-    mapEx(s, dayId, exId, (e) => ({ ...e, ...patch })),
+  updateExercise: synced((s, dayId, exId, patch) =>
+    touch(mapEx(s, dayId, exId, (e) => ({ ...e, ...patch })))),
 
-  replaceExercise: (s, dayId, ex) => mapEx(s, dayId, ex.id, () => ex),
+  replaceExercise: (s, dayId, ex) => syncSiblings(touch(mapEx(s, dayId, ex.id, () => ex)), ex.id),
 
-  updateSet: (s, dayId, exId, index, patch) =>
-    mapEx(s, dayId, exId, (e) => ({
+  updateSet: synced((s, dayId, exId, index, patch) =>
+    touch(mapEx(s, dayId, exId, (e) => ({
       ...e,
       sets: e.sets.map((st, i) => (i === index ? { ...st, ...patch } : st)),
-    })),
+    })))),
 
-  addSet: (s, dayId, exId) =>
-    mapEx(s, dayId, exId, (e) => {
+  addSet: synced((s, dayId, exId) =>
+    touch(mapEx(s, dayId, exId, (e) => {
       const last = e.sets[e.sets.length - 1] || { weight: "", reps: "" };
       return { ...e, sets: [...e.sets, { ...last }] };
-    }),
+    }))),
 
-  removeSet: (s, dayId, exId) =>
-    mapEx(s, dayId, exId, (e) =>
+  removeSet: synced((s, dayId, exId) =>
+    touch(mapEx(s, dayId, exId, (e) =>
       e.sets.length > 1 ? { ...e, sets: e.sets.slice(0, -1) } : e
-    ),
+    ))),
 
   deleteExercise: (s, dayId, exId) =>
     mapDay(s, dayId, (d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== exId) })),
@@ -174,56 +267,48 @@ export const A = {
 
   startWorkout: (s, dayId, now) => ({
     ...s,
-    active: { dayId, round: s.progress.round, startedAt: now, done: {} },
+    active: { dayId, round: s.progress.round, startedAt: now, lastActivityAt: now, done: {} },
   }),
 
   toggleSet: (s, exId, index) => {
     if (!s.active) return s;
     const cur = [...(s.active.done[exId] || [])];
     cur[index] = !cur[index];
-    return { ...s, active: { ...s.active, done: { ...s.active.done, [exId]: cur } } };
+    return touch({ ...s, active: { ...s.active, done: { ...s.active.done, [exId]: cur } } });
   },
 
   setExerciseDone: (s, exId, count, value) => {
     if (!s.active) return s;
     const arr = Array.from({ length: count }, () => value);
-    return { ...s, active: { ...s.active, done: { ...s.active.done, [exId]: arr } } };
+    return touch({ ...s, active: { ...s.active, done: { ...s.active.done, [exId]: arr } } });
   },
 
   finishWorkout: (s, sessionId, now, markAll) => {
-    const { active } = s;
-    if (!active) return s;
-    const day = s.days.find((d) => d.id === active.dayId);
-    if (!day) return { ...s, active: null };
-    const exercises = day.exercises
-      .map((ex) => {
-        const done = active.done[ex.id] || [];
-        const sets = ex.sets
-          .map((st, i) => ({
-            weight: parseNum(ex.perSet ? st.weight : ex.weight),
-            reps: parseNum(st.reps),
-            done: markAll || !!done[i],
-          }))
-          .filter((st) => st.done)
-          .map(({ weight, reps }) => ({ weight, reps }));
-        return { id: ex.id, name: ex.name || "Exercise", level: ex.level, notes: ex.notes, sets };
-      })
-      .filter((e) => e.sets.length > 0);
-    const session = {
-      id: sessionId,
-      dayId: day.id,
-      dayName: day.name,
-      round: active.round,
-      startedAt: active.startedAt,
-      finishedAt: now,
-      exercises,
-    };
+    if (!s.active) return s;
+    const session = buildSession(s, sessionId, now, markAll);
+    if (!session) return { ...s, active: null };
     return {
       ...s,
-      sessions: [...s.sessions, session],
-      progress: advanceFrom(s, day.id),
+      sessions: [...s.sessions, session].sort(byFinish),
+      progress: advanceFrom(s, session.dayId),
       active: null,
     };
+  },
+
+  /** End a forgotten workout. It is dated to the last activity, not to when the app noticed. */
+  autoFinishWorkout: (s, sessionId) => {
+    if (!s.active) return s;
+    const anyTicked = Object.values(s.active.done).some((arr) => arr.some(Boolean));
+    const ended = lastActivity(s.active);
+    // Nothing ticked and barely started: there is nothing worth saving.
+    if (!anyTicked && ended - s.active.startedAt < 60000) return { ...s, active: null };
+    return { ...A.finishWorkout(s, sessionId, ended, !anyTicked), autoFinished: sessionId };
+  },
+
+  clearAutoFinished: (s) => {
+    const next = { ...s };
+    delete next.autoFinished;
+    return next;
   },
 
   discardWorkout: (s) => ({ ...s, active: null }),
@@ -235,7 +320,21 @@ export const A = {
 
   setProgress: (s, patch) => ({ ...s, progress: { ...s.progress, ...patch } }),
 
+  updateSession: (s, id, patch) => ({
+    ...s,
+    sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort(byFinish),
+  }),
+
   deleteSession: (s, id) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }),
+
+  /** One body log per calendar day; an all-empty entry is removed. */
+  setBody: (s, date, patch) => {
+    const entry = { ...(s.body?.[date] || {}), ...patch };
+    const body = { ...(s.body || {}) };
+    if (Object.values(entry).some((v) => v !== "" && v !== null && v !== undefined)) body[date] = entry;
+    else delete body[date];
+    return { ...s, body };
+  },
 
   updateSettings: (s, patch) => ({ ...s, settings: { ...s.settings, ...patch } }),
 
@@ -271,6 +370,41 @@ export function formatSets(sets) {
       return w !== null ? `${w}×${r}` : `${r} reps`;
     })
     .join(", ");
+}
+
+/* ---------- body log ---------- */
+
+/** Local calendar date as yyyy-mm-dd, the key of the body log. */
+export function dateKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export const keyToTs = (key) => new Date(`${key}T12:00:00`).getTime();
+
+/** Workouts started on that calendar day. */
+export function sessionsOn(sessions, key) {
+  return sessions.filter((x) => dateKey(x.startedAt) === key);
+}
+
+/** Average calories and protein on training days and on rest days, over the last `days` days. */
+export function bodyAverages(state, days = 28, now = Date.now()) {
+  const trained = new Set(state.sessions.map((x) => dateKey(x.startedAt)));
+  const from = dateKey(now - days * 86400000);
+  const acc = { train: { kcal: [], protein: [] }, rest: { kcal: [], protein: [] } };
+  for (const [key, e] of Object.entries(state.body || {})) {
+    if (key <= from) continue;
+    const bucket = trained.has(key) ? acc.train : acc.rest;
+    for (const f of ["kcal", "protein"]) {
+      const n = parseNum(e[f]);
+      if (n !== null) bucket[f].push(n);
+    }
+  }
+  const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
+  return {
+    train: { kcal: avg(acc.train.kcal), protein: avg(acc.train.protein) },
+    rest: { kcal: avg(acc.rest.kcal), protein: avg(acc.rest.protein) },
+  };
 }
 
 /* ---------- stats ---------- */

@@ -5,6 +5,7 @@ import { useStore } from "../hooks/useStore";
 import { A } from "../lib/logic";
 import { emptyState, exportBackup, readBackup } from "../lib/storage";
 import { ACCENTS } from "../lib/themes";
+import { isNative } from "../lib/native";
 
 export function SettingsSheet({ close }) {
   const { state, run } = useStore();
@@ -75,6 +76,33 @@ export function SettingsSheet({ close }) {
           checked={settings.autoRest}
           onChange={(autoRest) => set({ autoRest })}
         />
+        <Toggle
+          label="End forgotten workouts"
+          hint={`Saves and ends a workout after ${settings.autoFinishMin} min without ticking a set`}
+          checked={settings.autoFinish}
+          onChange={(autoFinish) => set({ autoFinish })}
+        />
+        {settings.autoFinish && (
+          <div className="settings-row">
+            <span>
+              End after
+              <span className="muted small block">Minutes without activity</span>
+            </span>
+            <MinuteStepper value={settings.autoFinishMin} onChange={(autoFinishMin) => set({ autoFinishMin })} />
+          </div>
+        )}
+        <Toggle
+          label="Lock screen notification"
+          hint={isNative() ? "Shows the running workout and its timer" : "Works in the Android app"}
+          checked={settings.workoutNotification}
+          onChange={(workoutNotification) => set({ workoutNotification })}
+        />
+        <Toggle
+          label="Sync exercises with the same name"
+          hint="Changing level, weight, sets or notes updates that exercise on every day"
+          checked={settings.syncSameName}
+          onChange={(syncSameName) => set({ syncSameName })}
+        />
       </div>
 
       <h4 className="section-title">Backup</h4>
@@ -130,6 +158,20 @@ function RestStepper({ value, onChange }) {
       </button>
       <span className="stepper-value">{value}s</span>
       <button className="stepper-btn" onClick={() => onChange(Math.min(600, value + 15))}>
+        +
+      </button>
+    </div>
+  );
+}
+
+function MinuteStepper({ value, onChange }) {
+  return (
+    <div className="stepper">
+      <button className="stepper-btn" onClick={() => onChange(Math.max(10, value - 5))}>
+        −
+      </button>
+      <span className="stepper-value">{value} min</span>
+      <button className="stepper-btn" onClick={() => onChange(Math.min(240, value + 5))}>
         +
       </button>
     </div>

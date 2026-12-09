@@ -4,7 +4,16 @@ import { DEFAULT_ACCENT } from "./themes";
 
 export const STORAGE_KEY = "gym-tracker-data";
 export const VERSION = 2;
-export const DEFAULT_SETTINGS = { unit: "kg", restSec: 90, autoRest: true, accent: DEFAULT_ACCENT };
+export const DEFAULT_SETTINGS = {
+  unit: "kg",
+  restSec: 90,
+  autoRest: true,
+  accent: DEFAULT_ACCENT,
+  autoFinish: true,
+  autoFinishMin: 30,
+  workoutNotification: true,
+  syncSameName: true,
+};
 
 export function emptyState() {
   return {
@@ -13,6 +22,7 @@ export function emptyState() {
     progress: { nextDayId: null, round: 1 },
     active: null,
     sessions: [],
+    body: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -59,7 +69,9 @@ export function normalize(raw) {
     days,
     progress,
     active,
-    sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+    sessions: Array.isArray(raw.sessions) ? [...raw.sessions].sort((a, b) => a.finishedAt - b.finishedAt) : [],
+    body: raw.body && typeof raw.body === "object" && !Array.isArray(raw.body) ? raw.body : {},
+    ...(raw.autoFinished ? { autoFinished: raw.autoFinished } : {}),
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
   };
 }

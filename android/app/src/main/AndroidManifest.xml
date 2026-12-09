@@ -40,4 +40,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Short buzz when a set is ticked and when the rest timer ends. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Ongoing "workout in progress" notification with a timer (Android 13+ asks first). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

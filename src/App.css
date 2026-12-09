@@ -1675,3 +1675,91 @@ textarea.field {
 .swatch.on .swatch-name {
   color: var(--text);
 }
+
+/* History: edit a logged workout */
+.session-edit-ex {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+select.field {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+input.field[type="date"],
+input.field[type="time"] {
+  color-scheme: dark;
+}
+
+/* Body tab */
+.body-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.date-nav .center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.date-nav .icon-btn:disabled {
+  opacity: 0.3;
+}
+.day-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-tag.train {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.body-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.body-field .label {
+  margin-top: 0;
+}
+.body-input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.body-input .field {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+}
+.stat-value small {
+  font-size: 0.55em;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.list-row.selected {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}

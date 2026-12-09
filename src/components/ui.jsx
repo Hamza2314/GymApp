@@ -231,7 +231,7 @@ export function UIProvider({ children }) {
   const toast = useCallback((message, opts = {}) => {
     clearTimeout(toastTimer.current);
     setToast({ message, ...opts, key: Date.now() });
-    toastTimer.current = setTimeout(() => setToast(null), opts.undo ? 5000 : 2800);
+    toastTimer.current = setTimeout(() => setToast(null), opts.ms || (opts.undo ? 5000 : 2800));
   }, []);
 
   // Apply a change and offer to put everything back exactly as it was.
